@@ -274,6 +274,12 @@ public sealed partial class LyricsService : IDisposable
 
         if (lrclib is { Instrumental: false } && !string.IsNullOrEmpty(lrclib.Synced))
         {
+            if (extraSources)
+            {
+                var ne = await FetchNetEaseAsync(title, artist, seconds);
+                if (!string.IsNullOrEmpty(ne?.Yrc))
+                    return lrclib with { Source = "LRCLIB", Yrc = ne.Yrc };
+            }
             return lrclib with { Source = "LRCLIB" };
         }
 

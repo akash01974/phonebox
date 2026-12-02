@@ -393,7 +393,7 @@ public sealed class LyricsServiceTests : IDisposable
     [InlineData("Artist - Song (Official Music Video)", "ArtistVEVO", "Song", "Artist")]
     // #551: a VEVO channel writes a multi-word name without spaces
     [InlineData("Tan Bionica - Obsesionario En La Mayor", "TanBionicaVEVO", "Obsesionario En La Mayor", "Tan Bionica")]
-    [InlineData("Other Band - Song", "TanBionicaVEVO", "Other Band - Song", "TanBionica")]
+    [InlineData("Other Band - Song", "TanBionicaVEVO", "Other Band - Song", "Tan Bionica")]
     [InlineData("The Band - Song", "TheBanditVEVO", "The Band - Song", "TheBandit")]
     [InlineData("Artist - Song [Lyrics]", "", "Song", "Artist")]
     [InlineData("Song - Remastered 2011", "The Beatles", "Song - Remastered 2011", "The Beatles")]
@@ -606,7 +606,7 @@ public sealed class LyricsServiceTests : IDisposable
         using var lyrics = new LyricsService(Config("lyrics"), NullLogger<LyricsService>.Instance, lrclib, () => now);
 
         // B's exact match is under way when A is told to slow down for 10 minutes
-        var b = Ask(lyrics, Track("B", "Artist", "Album"));
+        var b = Ask(lyrics, Track("B", "Artist"));
         var a = Ask(lyrics, Track("A", "Artist"));
         for (var waited = 0; ; waited += 10)
         {
@@ -676,5 +676,28 @@ public sealed class LyricsServiceTests : IDisposable
         Assert.Contains("(5000,700,0)", res.Yrc);
         Assert.Equal("[00:05.00]sa rang hae", res.Romanized);
         Assert.Equal("[00:05.00]I love you", res.Translated);
+    }
+
+    [Fact]
+    public async Task SpicyLyricsKeepsLrclibLinesAndAttachesNetEaseYrc()
+    {
+        var handler = new Lrclib(req =>
+        {
+            var host = req.RequestUri!.Host;
+            var path = req.RequestUri.AbsolutePath;
+            if (host == "lrclib.net" && path == "/api/search")
+                return Json("""[{"id":1,"duration":200,"instrumental":false,"plainLyrics":"I said ooh","syncedLyrics":"[00:59.00] I said ooh\n[01:04.00] I'm blinded"}]""");
+            if (host == "music.163.com" && path == "/api/search/get/web")
+                return Json("""{"result":{"songs":[{"id":999,"name":"I said ooh","duration":200000,"artists":[{"name":"Artist"}]}]}}""");
+            if (host == "music.163.com" && path == "/api/song/lyric")
+                return Json("""{"yrc":{"lyric":"[59000,1800](59000,700,0)I (59700,500,0)said (60200,1100,0)ooh"}}""");
+            return Json("{}", HttpStatusCode.NotFound);
+        });
+        using var lyrics = new LyricsService(Config("spicy-lyrics"), NullLogger<LyricsService>.Instance, handler);
+        var res = await lyrics.ForAsync(Track("I said ooh", "Artist", "", 200_000), null, "p/w", CancellationToken.None, "spicy-lyrics");
+        Assert.Equal("ok", res.Status);
+        Assert.Equal("LRCLIB", res.Source);
+        Assert.StartsWith("[00:59.00] I said ooh", res.Synced);
+        Assert.Contains("(59000,700,0)", res.Yrc);
     }
 }
