@@ -30,6 +30,12 @@ test('parsers support YRC syllables, Enhanced LRC word tags, duet/RTL markers, i
       source: 'NetEase',
       yrc: '[5000,2000](5000,700,0)사(5700,600,0)랑(6300,700,0)해',
     });
+    const mixed = mod.buildSpicyModel({
+      status: 'ok',
+      source: 'LRCLIB',
+      yrc: '[302000,2600](302000,800,0)Take (302800,800,0)my (303600,600,0)breath',
+      synced: '[05:02.54] Take my breath away',
+    });
     return {
       yrcKind: yrc.kind,
       yrcCredits: yrc.credits,
@@ -44,6 +50,8 @@ test('parsers support YRC syllables, Enhanced LRC word tags, duet/RTL markers, i
       koreanRoman: mod.romanizeKorean('사랑해'),
       rtl: [mod.isRtl('مرحبا بالعالم'), mod.isRtl('Hello world')],
       modelRoman: model.entries.find((e) => e.kind === 'vocal')?.roman,
+      mixedLineMs: mixed.entries.find((e) => e.kind === 'vocal' && e.text === 'Take my breath away')?.ms,
+      mixedSyllables: mixed.entries.find((e) => e.kind === 'vocal' && e.text === 'Take my breath away')?.syllables?.length || 0,
       offsets: [...offsets.entries()],
     };
   });
@@ -62,6 +70,8 @@ test('parsers support YRC syllables, Enhanced LRC word tags, duet/RTL markers, i
   expect(out.rtl).toEqual([true, false]);
   expect(out.modelRoman).toBe('saranghae');
   expect(Object.fromEntries(out.offsets)).toEqual({ spotify: -200, 'apple music': 800 });
+  expect(out.mixedLineMs).toBe(302540);
+  expect(out.mixedSyllables).toBeGreaterThan(0);
 });
 
 test('Spicy Lyrics renders word-by-word syllables, interludes, duet/romanized/credits rows, and jump button in demo panel', async ({ page }) => {

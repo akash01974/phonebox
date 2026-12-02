@@ -349,8 +349,32 @@ export function buildSpicyModel(result, { plainToo = true, romanize = true } = {
   if (s !== 'ok') return { mode: 'error', entries: [], credits: [], kind: 'None' };
 
   let parsed = null;
-  if (result.yrc) parsed = parseYrc(result.yrc);
-  if (!parsed?.lines?.length && result.synced) parsed = parseEnhancedLrc(result.synced);
+  if (result.synced) parsed = parseEnhancedLrc(result.synced);
+  if (parsed?.lines?.length && result.yrc) {
+    const yrc = parseYrc(result.yrc);
+    if (yrc.lines.length) {
+      const normalizeText = (text) => String(text || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim().replace(/\s+/g, ' ');
+      const yrcByText = new Map();
+      for (const line of yrc.lines) {
+        if (line.text) yrcByText.set(normalizeText(line.text), line);
+      }
+      parsed.lines = parsed.lines.map((line) => {
+        const key = normalizeText(line.text);
+        let match = yrcByText.get(key);
+        if (!match) {
+          match = yrc.lines.find((candidate) => {
+            const candidateKey = normalizeText(candidate.text);
+            return candidateKey && (key.startsWith(candidateKey) || candidateKey.startsWith(key));
+          });
+        }
+        return match?.syllables?.length ? { ...line, syllables: match.syllables } : line;
+      });
+      parsed.kind = parsed.lines.some((line) => line.syllables?.length) ? 'Syllable' : parsed.kind;
+      if (yrc.credits?.length) parsed.credits = yrc.credits;
+    }
+  } else if (result.yrc) {
+    parsed = parseYrc(result.yrc);
+  }
 
   if (parsed?.lines?.length) {
     const entries = insertInterludes(parsed.lines);

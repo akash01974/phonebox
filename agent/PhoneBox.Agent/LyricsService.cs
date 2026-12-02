@@ -234,13 +234,7 @@ public sealed partial class LyricsService : IDisposable
                     {
                         if (!exact.Instrumental && (!string.IsNullOrEmpty(exact.Synced) || !string.IsNullOrEmpty(exact.Plain)))
                         {
-                            if (extraSources && !string.IsNullOrEmpty(exact.Synced) && !exact.Synced.Contains('<'))
-                            {
-                                var neExact = await FetchNetEaseAsync(title, artist, seconds);
-                                if (!string.IsNullOrEmpty(neExact?.Yrc)) return neExact;
-                            }
-                            if (!string.IsNullOrEmpty(exact.Synced) || !extraSources)
-                                return exact with { Source = "LRCLIB" };
+                            return exact with { Source = "LRCLIB" };
                         }
                         exactFallback = exact;
                     }
@@ -280,12 +274,6 @@ public sealed partial class LyricsService : IDisposable
 
         if (lrclib is { Instrumental: false } && !string.IsNullOrEmpty(lrclib.Synced))
         {
-            // For spicy-lyrics, upgrade line-only LRCLIB results with NetEase YRC word-level timing if available.
-            if (extraSources && !lrclib.Synced.Contains('<'))
-            {
-                var ne = await FetchNetEaseAsync(title, artist, seconds);
-                if (!string.IsNullOrEmpty(ne?.Yrc)) return ne;
-            }
             return lrclib with { Source = "LRCLIB" };
         }
 
