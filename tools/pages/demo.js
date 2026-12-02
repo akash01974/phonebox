@@ -602,7 +602,7 @@
       }
       if (q.has('muted')) { item.muted = q.get('muted') === 'true'; if (kind === 'device') deckReopen.delete(item.id); }
       if (item === deck.audio.devices[0]) Object.assign(audio, { volume: item.volume, muted: item.muted });
-    } else if (kind === 'default') {
+    } else if (kind === 'default' ) {
       const item = deck.audio.devices.find(d => d.id === id); if (!item) return { ok: false, error: 'Device unavailable' };
       const roles=op==='media'?[1]:op==='communications'?[2]:op==='console'?[0]:[0,1,2];
       for(const role of roles)deck.audio.defaults[item.direction+':'+role]=id;
@@ -766,7 +766,11 @@
     }
     // a Now playing or Synced lyrics widget on screen asks for a fresh reading (the agent's GET /api/media, #523)
     if (path === '/api/media' && method === 'GET') return json({ media: state(null).media });
-    if (path.startsWith('/api/media/') && method === 'POST') return json({}, mediaAction(path.slice(11), q.has('ms') ? +q.get('ms') : null) ? 200 : 400);
+    if (path.startsWith('/api/media/') && method === 'POST') {
+      const action = path.slice(11);
+      const ok = mediaAction(action, q.has('ms') ? +q.get('ms') : null);
+      return ok ? json({ media: state(null).media }) : json({}, 400);
+    }
     if (path === '/api/procs/kill' && method === 'POST') {
       // KillResult; refused unless an enabled page has a processes widget that allows it (AgentConfig.AllowKill)
       const c = await config(), allowed = (c.pages || []).filter((p) => p.enabled !== false).some((p) => widgets({ pages: [p] }).some((w) => w.type === 'processes' && w.options?.allowKill !== false));
@@ -1063,7 +1067,7 @@
       if (!w) return json({ state: 'unknown' }, 404);
       if (!w.options?.camera || !(c.cameras?.sources || []).some((s) => s.id === w.options.camera)) return json({ state: 'pick' }, 404);
       const d = new Date(), x = (d.getTime() / 25) % 640;
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360"><rect width="640" height="360" fill="#1f2937"/><rect y="250" width="640" height="110" fill="#374151"/><rect x="${x.toFixed(0)}" y="0" width="6" height="360" fill="#22d3ee" opacity=".5"/><text x="16" y="34" fill="#fff" font-family="monospace" font-size="22">CAM 1  ${d.toTimeString().slice(0, 8)}</text></svg>`;
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360"><rect width="640" height="360" fill="#1f2937"/><rect x="24" y="24" width="592" height="312" rx="12" fill="#27272a" stroke="#3f3f46" stroke-width="2"/><text x="48" y="68" fill="#a1a1aa" font-family="monospace" font-size="20">Window mirror · ${app}</text><rect x="48" y="96" width="144" height="144" rx="8" fill="#facc15"/><text x="216" y="160" fill="#fff" font-family="sans-serif" font-size="26" font-weight="700">Midnight Circuit</text><text x="216" y="196" fill="#a1a1aa" font-family="sans-serif" font-size="18">Demo desktop window preview</text></svg>`;
       return new Response(svg, { status: 200, headers: { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'no-store' } });
     }
     if (path === '/api/window-mirror') {

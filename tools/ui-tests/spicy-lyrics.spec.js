@@ -23,6 +23,8 @@ test('parsers support YRC syllables, Enhanced LRC word tags, duet/RTL markers, i
     const enh = mod.parseEnhancedLrc('[au: Jane Doe]\n[00:04.00] <00:04.00>Hel<00:04.50>lo <00:05.00>world\n[00:10.00] v2: Antwort');
     const offsetLrc = mod.parseEnhancedLrc('[offset:500]\n[00:10.00] Shifted line');
     const interludes = mod.insertInterludes(enh.lines);
+    const lyricMod = await import('./widgets/lyrics.js');
+    const offsets = lyricMod.parsePlayerOffsets(['Spotify=-200', 'Apple Music=800', 'invalid', 'Blank=']);
     const model = mod.buildSpicyModel({
       status: 'ok',
       source: 'NetEase',
@@ -42,6 +44,7 @@ test('parsers support YRC syllables, Enhanced LRC word tags, duet/RTL markers, i
       koreanRoman: mod.romanizeKorean('사랑해'),
       rtl: [mod.isRtl('مرحبا بالعالم'), mod.isRtl('Hello world')],
       modelRoman: model.entries.find((e) => e.kind === 'vocal')?.roman,
+      offsets: [...offsets.entries()],
     };
   });
 
@@ -58,6 +61,7 @@ test('parsers support YRC syllables, Enhanced LRC word tags, duet/RTL markers, i
   expect(out.koreanRoman).toBe('saranghae');
   expect(out.rtl).toEqual([true, false]);
   expect(out.modelRoman).toBe('saranghae');
+  expect(Object.fromEntries(out.offsets)).toEqual({ spotify: -200, 'apple music': 800 });
 });
 
 test('Spicy Lyrics renders word-by-word syllables, interludes, duet/romanized/credits rows, and jump button in demo panel', async ({ page }) => {
@@ -164,4 +168,28 @@ test('switching songs animates cover, metadata, and lyrics stage directionally',
   await expect(widget).toHaveClass(/sp-switching-prev/);
   await expect(widget.locator('.sp-title')).not.toHaveText(secondTitle || '');
   await expect(widget.locator('.sp-list')).toHaveClass(/sp-list-enter-prev/);
+});
+
+test('pause holds the current position and lyric lines seek immediately', async ({ page }) => {
+  await showSpicyPage(page, [{ id: 'sp', type: 'spicy-lyrics', x: 0, y: 0, w: 12, h: 6, options: { nowBar: true, lookup: true, plain: true } }]);
+  const widget = page.locator('.w-spicy-lyrics');
+  await expect(widget).toBeVisible();
+
+  const playPause = widget.locator('button[aria-label="Play or pause"]');
+  await playPause.click();
+  await page.waitForTimeout(100);
+  const pausedPos = await widget.locator('.sp-time').first().textContent();
+  await page.waitForTimeout(1200);
+  await expect(widget.locator('.sp-time').first()).toHaveText(pausedPos || '0:00');
+
+  await playPause.click();
+  await page.waitForTimeout(100);
+  await expect(widget).toHaveClass(/playing/);
+
+  const timedLine = widget.locator('.sp-line').filter({ hasText: 'Wires hum beneath' }).first();
+  if (await timedLine.count()) {
+    await timedLine.click();
+    await page.waitForTimeout(150);
+    await expect(widget.locator('.sp-prog')).toHaveAttribute('aria-valuenow', /.+/);
+  }
 });

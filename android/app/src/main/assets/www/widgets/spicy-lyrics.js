@@ -1,6 +1,6 @@
-import { API, D, api, averageColor, curPage, emit, fmtTime, h, haptic, icon, media, mediaPosMs, pages, setArtColor, setMediaState, t, tp, tpv } from '../main.js';
+import { API, D, api, averageColor, curPage, emit, fmtTime, h, haptic, icon, media, mediaPosMs, pages, phoneMediaControl, setArtColor, setMediaState, t, tp, tpv } from '../main.js';
 import { W } from '../registry.js';
-import { lyricAt } from './lyrics.js';
+import { lyricAt, offsetFor, parsePlayerOffsets } from './lyrics.js';
 
 // Spicy Lyrics: dynamic cover-art backdrop, interactive NowBar (cover + scrubbable progress + controls),
 // syllable/word-level and line-synced karaoke sweep, emphasized held-word letters, 3-dot interlude indicators,
@@ -465,6 +465,7 @@ W['spicy-lyrics'] = {
   create(box, { o, page, w }) {
     const wq = `widget=${encodeURIComponent(`${page.id}/${w.id}`)}&type=spicy-lyrics`;
     const offset = Math.max(-5000, Math.min(5000, Number(o.offset) || 0));
+    const perPlayer = parsePlayerOffsets(o.playerOffsets);
     const plainToo = o.plain !== false;
     const nowBar = o.nowBar !== false;
     const romanize = o.romanize !== false;
@@ -484,7 +485,7 @@ W['spicy-lyrics'] = {
     const coverPrevImg = h('img', 'sp-cover-prev');
     coverPrevImg.alt = '';
     coverPrevImg.setAttribute('aria-hidden', 'true');
-    const coverPh = h('div', 'sp-cover-ph', '\u266a');
+    const coverPh = h('div', 'sp-cover-ph', '\u266A');
     const cover = h('div', 'sp-cover', coverPh, coverPrevImg, coverImg);
 
     const titleEl = h('div', 'sp-title', t('w.media.idle'));
@@ -509,6 +510,7 @@ W['spicy-lyrics'] = {
         switchNavAt = performance.now();
       }
       if (action === 'playpause' && media) {
+        media.posMs = mediaPosMs(media);
         media.playing = !media.playing;
         media.at = performance.now();
         box.classList.toggle('playing', media.playing);
@@ -605,8 +607,10 @@ W['spicy-lyrics'] = {
     const curMedia = () => media || D.state?.media;
     const nowMs = () => mediaPosMs(curMedia());
     const hasPos = () => Number(curMedia()?.durMs) > 0;
-    const lyricKey = (m) => (m?.title ? [m.app, m.title, m.artist, m.album, m.durMs].join('\n') : '');
-    const mediaKey = (m) => (m ? [m.app, m.title, m.durMs].join('\n') : '');
+    const lyricKey = (m) => (m?.title
+      ? [m.phone ? 'phone' : 'computer', m.app, m.title, m.artist, m.album, m.durMs].join('\n')
+      : '');
+    const mediaKey = lyricKey;
     const say = (txt) => { note.textContent = txt; note.hidden = !txt; };
 
     const stopRaf = () => { if (rafId) { cancelAnimationFrame(rafId); rafId = 0; } };
@@ -616,8 +620,10 @@ W['spicy-lyrics'] = {
         rafId = 0;
         const m = curMedia();
         if (!m?.playing || !rows.length) return;
-        updateProgressOnly(m);
-        follow(false);
+        if (!scrub) {
+          updateProgressOnly(m);
+          follow(false);
+        }
         rafId = requestAnimationFrame(step);
       };
       rafId = requestAnimationFrame(step);
@@ -638,6 +644,17 @@ W['spicy-lyrics'] = {
     const msAtX = (x) => {
       const r = progBar.getBoundingClientRect();
       return Math.round(Math.min(1, Math.max(0, (x - r.left) / Math.max(1, r.width))) * media.durMs);
+    };
+    const seekMedia = (ms) => {
+      const m = curMedia();
+      if (!m || m.durMs <= 0 || !m.canSeek) return false;
+      const target = Math.round(Math.max(0, Math.min(m.durMs, ms)));
+      m.posMs = target;
+      m.at = performance.now();
+      m.hold = performance.now() + 2500;
+      if (m.phone) phoneMediaControl('seek', target);
+      else api('/media/seek?ms=' + target, 'POST').catch(() => {});
+      return true;
     };
     const showBar = (ms) => {
       const pct = media?.durMs > 0 ? (ms / media.durMs) * 100 : 0;
@@ -674,11 +691,10 @@ W['spicy-lyrics'] = {
       const ms = scrub.ms;
       cancelScrub();
       if (!media || scrubTrack !== mediaKey(media)) return;
-      media.posMs = ms; media.at = performance.now(); media.hold = performance.now() + 2500;
+      seekMedia(ms);
       userScrolledAt = 0;
       showBar(ms);
       follow(true);
-      api('/media/seek?ms=' + ms, 'POST').catch(() => {});
     };
     progBar.addEventListener('pointerup', finishScrub);
     progBar.addEventListener('pointercancel', (e) => { if (scrub && e.pointerId === scrub.id) cancelScrub(); });
@@ -689,11 +705,10 @@ W['spicy-lyrics'] = {
       e.preventDefault();
       const base = nowMs();
       const ms = e.key === 'Home' ? 0 : e.key === 'End' ? Math.max(0, media.durMs - 1000) : Math.min(media.durMs, Math.max(0, base + step));
-      media.posMs = ms; media.at = performance.now(); media.hold = performance.now() + 2500;
+      seekMedia(ms);
       userScrolledAt = 0;
       showBar(ms);
       follow(true);
-      api('/media/seek?ms=' + ms, 'POST').catch(() => {});
     });
 
     const paint = () => {
@@ -741,7 +756,8 @@ W['spicy-lyrics'] = {
             el.addEventListener('click', () => {
               if (!canScrub()) return;
               haptic(); userScrolledAt = 0;
-              api('/media/seek?ms=' + entry.ms, 'POST').catch(() => {});
+              seekMedia(entry.ms);
+              follow(true);
             });
             return { entry, el, dots, syllables: null, lastLinePct: -1 };
           }
@@ -760,8 +776,8 @@ W['spicy-lyrics'] = {
             if (!canScrub()) return;
             haptic();
             userScrolledAt = 0;
-            media.posMs = entry.ms; media.at = performance.now(); media.hold = performance.now() + 2500;
-            api('/media/seek?ms=' + entry.ms, 'POST').catch(() => {});
+            const target = entry.ms - offsetFor(perPlayer, curMedia()?.app, offset);
+            seekMedia(target);
             follow(true);
           });
           return { entry, el, dots: null, syllables, lastLinePct: -1 };
@@ -824,7 +840,7 @@ W['spicy-lyrics'] = {
     const follow = (jump = false) => {
       const m = curMedia();
       if (!rows.length || !m) return;
-      const pos = nowMs() + offset;
+      const pos = nowMs() + offsetFor(perPlayer, m.app, offset);
       const entries = rows.map((r) => r.entry);
       const at = lyricAt(entries, pos);
       const activeRow = at >= 0 ? rows[at] : null;
@@ -1038,7 +1054,7 @@ W['spicy-lyrics'] = {
         }
         if (kind === 'state' || kind === 'fast' || kind === 'tick') {
           updateNowBar();
-          if (rows.length && (kind === 'fast' || kind === 'state' || curMedia()?.playing)) follow();
+          if (!scrub && rows.length && (kind === 'fast' || kind === 'state' || curMedia()?.playing)) follow();
         }
       },
       destroy() {
