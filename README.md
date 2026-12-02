@@ -47,6 +47,16 @@ Windows, Linux and macOS. No root, PhoneBox account or cloud service required.</
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
 </p>
 
+## PhoneBox 0.10.8
+
+| Phone panel | Spicy Lyrics |
+|---|---|
+| ![Neo-brutalist PhoneBox panel](docs/screenshots/phonebox-0.10.8-panel.png) | ![Spicy Lyrics with word-by-word highlighting](docs/screenshots/phonebox-0.10.8-lyrics.png) |
+| **Desktop settings** | **Website** |
+| ![PhoneBox desktop settings](docs/screenshots/phonebox-0.10.8-settings.png) | ![PhoneBox website](docs/screenshots/phonebox-0.10.8-website.png) |
+
+The 0.10.8 interface uses a cream dot-grid canvas, bold 3px borders, hard shadows and vivid controls across the phone, desktop settings and website. Spicy Lyrics also supports album art, synthesized word timing for plain LRC, and directional song-switch animations.
+
 <p align="center"><img src="docs/hero-0.6.png" width="900" alt="PhoneBox on three phones showing automation, home and planner pages"><br>
 <sub>Example layouts with demo data.</sub></p>
 
