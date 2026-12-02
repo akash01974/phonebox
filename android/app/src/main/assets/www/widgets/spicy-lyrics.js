@@ -490,8 +490,8 @@ W['spicy-lyrics'] = {
   needs: ['state', 'fast', 'media', 'tick'],
   create(box, { o, page, w }) {
     const wq = `widget=${encodeURIComponent(`${page.id}/${w.id}`)}&type=spicy-lyrics`;
-    const offset = Math.max(-5000, Math.min(5000, Number(o.offset) || 0));
-    const perPlayer = parsePlayerOffsets(o.playerOffsets);
+    const offset = 0;
+    const perPlayer = new Map();
     const plainToo = o.plain !== false;
     const nowBar = o.nowBar !== false;
     const romanize = o.romanize !== false;
