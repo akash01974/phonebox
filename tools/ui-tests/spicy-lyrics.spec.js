@@ -125,7 +125,7 @@ test('Spicy Lyrics renders word-by-word syllables, interludes, duet/romanized/cr
   await expect(widget.locator('.sp-jump')).toBeVisible();
 });
 
-test('plain line-synced LRC songs also highlight word-by-word in real time', async ({ page }) => {
+test('plain line-synced LRC songs follow line timing without synthetic word pacing', async ({ page }) => {
   await page.addInitScript(() => {
     const lineOnly = {
       status: 'ok',
@@ -157,6 +157,7 @@ test('plain line-synced LRC songs also highlight word-by-word in real time', asy
   const nowLine = widget.locator('.sp-line.now');
   await expect(nowLine).toHaveCount(1);
   await expect(nowLine).toContainText('I said, ooh');
+  await expect(nowLine.locator('.sp-word')).toHaveCount(0);
 });
 
 test('switching songs animates cover, metadata, and lyrics stage directionally', async ({ page }) => {

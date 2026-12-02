@@ -788,7 +788,7 @@ W['spicy-lyrics'] = {
             return { entry, el, dots, syllables: null, lastLinePct: -1 };
           }
           const el = h('div', 'sp-line' + (entry.opposite ? ' opposite' : '') + (isRtl(entry.text) ? ' rtl' : ''));
-          const sylList = entry.syllables?.length ? entry.syllables : synthesizeWords(entry);
+          const sylList = entry.syllables?.length ? entry.syllables : null;
           let syllables = null;
           if (sylList?.length) {
             const built = createSyllableNodes(entry, sylList);
