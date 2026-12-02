@@ -327,6 +327,10 @@ public sealed class DisplayConfig
     public string Accent { get; set; } = "#2dd4bf";
     /// <summary>Tint the background with the album art's colour while music plays.</summary>
     public bool ArtTint { get; set; } = true;
+    /// <summary>Deprecated desktop sync toggle (kept for config backwards compatibility).</summary>
+    public bool FollowDesktop { get; set; } = false;
+    /// <summary>Exact palette mirrored from the active desktop theme when <see cref="FollowDesktop"/> is enabled.</summary>
+    public DesktopPalette? DesktopTheme { get; set; }
     /// <summary>Screen brightness follows the room (the phone's light sensor).</summary>
     public bool AutoBrightness { get; set; }
     /// <summary>Show the night screen whenever the room is dark, not only at night.</summary>
@@ -375,6 +379,20 @@ public sealed class DisplayConfig
     public int MinDwellSec { get; set; } = 15;
     /// <summary>A rule keeps its page at most this many minutes, then the idle return may take over; 0 = as long as the rule lasts.</summary>
     public int HoldMaxMin { get; set; } = 30;
+}
+
+public sealed class DesktopPalette
+{
+    public string Name { get; set; } = "";
+    public string Bg { get; set; } = "";
+    public string Card { get; set; } = "";
+    public string CardHi { get; set; } = "";
+    public string Line { get; set; } = "";
+    public string Text { get; set; } = "";
+    public string Muted { get; set; } = "";
+    public string Dim { get; set; } = "";
+    public string Ok { get; set; } = "";
+    public string Err { get; set; } = "";
 }
 
 public sealed class LanConfig

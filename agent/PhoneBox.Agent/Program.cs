@@ -136,6 +136,7 @@ AddMonitor<OpenCodeApprovals>(builder.Services);
 AddMonitor<FeedMonitor>(builder.Services);
 builder.Services.AddSingleton<PhotoFrame>();
 builder.Services.AddSingleton<CameraFeeds>();
+builder.Services.AddSingleton<WindowMirrorService>();
 AddMonitor<GitHubMonitor>(builder.Services);
 AddMonitor<PingMonitor>(builder.Services);
 AddMonitor<AdbReverse>(builder.Services);
@@ -428,6 +429,7 @@ app.MapGet("/panel/{*file}", (string? file, HttpRequest req) =>
         ".html" => "text/html; charset=utf-8",
         ".js" => "text/javascript; charset=utf-8",
         ".css" => "text/css; charset=utf-8",
+        ".ttf" => "font/ttf",
         _ => "application/octet-stream",
     };
     return AppPaths.Resource("www/" + file) is { } s ? Results.Stream(s, type) : Results.NotFound();
@@ -921,11 +923,11 @@ app.MapPost("/api/steam/launch", (string? id, string? widget, HttpRequest req, S
 // widget is on an enabled page with "Look up lyrics on LRCLIB" turned on (off by default). The track is the one Now playing
 // shows (the agent's own media snapshot, with PhoneBox's Internet Radio in its place while that plays or is paused, which
 // is never looked up): the phone sends no text that could reach LRCLIB.
-app.MapGet("/api/lyrics", async (string? widget, HttpRequest req, MediaMonitor media, ControlDeck deck, LyricsService lyrics, CancellationToken ct) =>
+app.MapGet("/api/lyrics", async (string? widget, string? type, HttpRequest req, MediaMonitor media, ControlDeck deck, LyricsService lyrics, CancellationToken ct) =>
 {
     var shown = deck.EffectiveMedia(media.Snapshot());
     if (shown?.App == "Internet Radio") shown = null;
-    return Results.Json(await lyrics.ForAsync(shown, req.Headers["X-PhoneBox-Device"].ToString(), widget, ct));
+    return Results.Json(await lyrics.ForAsync(shown, req.Headers["X-PhoneBox-Device"].ToString(), widget, ct, type));
 });
 
 // Battery levels of wireless devices (headphones, mice, keyboards…), for the Device batteries widget.
@@ -1261,6 +1263,8 @@ app.MapDelete("/api/settings/wallpaper", (HttpRequest req, ConfigStore cfg, Wall
     }
 });
 
+app.MapPost("/api/desktop-sync", () => Results.Ok(new { ok = true }));
+
 // Phones that have talked to this agent, with their settings (Settings › Phones).
 app.MapGet("/api/phones", (ConfigStore cfg) =>
 {
@@ -1283,6 +1287,14 @@ app.MapGet("/api/phones", (ConfigStore cfg) =>
 
 app.MapGet("/api/art", (MediaMonitor media) =>
     media.Art is { } art ? Results.File(art.Bytes, art.Mime) : Results.NotFound());
+
+app.MapGet("/api/window-mirror", async (string? app, WindowMirrorService mirror, HttpResponse res, CancellationToken ct) =>
+{
+    var (jpeg, error) = await mirror.CaptureAsync(app, ct);
+    res.Headers.CacheControl = "no-store";
+    res.Headers["X-Content-Type-Options"] = "nosniff";
+    return jpeg is null ? Results.Json(new { error }, statusCode: 404) : Results.Bytes(jpeg, "image/jpeg");
+});
 
 // A Now playing or Synced lyrics widget on screen asks every few seconds: the agent reads the players every second
 // only while one does (on macOS each reading starts nowplaying-cli, #523)

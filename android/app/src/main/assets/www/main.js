@@ -22,6 +22,8 @@ import './widgets/steam-library.js';
 import './widgets/lyrics.js';
 import './widgets/prayer-times.js';
 import './widgets/slack.js';
+import './widgets/spicy-lyrics.js';
+import './widgets/window-mirror.js';
 
 // PhoneBox desk panel. Pages are grids of widgets, designed in the agent's settings page.
 // A phone is 12 × 6. A tablet keeps the 12 columns and adds rows, so the page holds more widgets.
@@ -3313,6 +3315,23 @@ export function applyDisplay() {
   I18n?.applyDom();
   // theme and accent apply in the preview and the browser too
   document.body.dataset.theme = ['amoled', 'midnight', 'warm', 'graphite'].includes(d.theme) ? d.theme : 'default';
+  const rootStyle = document.documentElement.style;
+  const dt = null;
+  const dtVars = dt ? {
+    '--bg': dt.bg,
+    '--card': dt.card,
+    '--card-hi': dt.cardHi,
+    '--line': dt.line,
+    '--text': dt.text,
+    '--muted': dt.muted,
+    '--dim': dt.dim,
+    '--ok': dt.ok,
+    '--err': dt.err,
+  } : null;
+  for (const k of ['--bg', '--card', '--card-hi', '--line', '--text', '--muted', '--dim', '--ok', '--err']) {
+    if (dtVars && dtVars[k]) rootStyle.setProperty(k, dtVars[k]);
+    else rootStyle.removeProperty(k);
+  }
   const accent = hexToRgb(d.accent);
   const before = DEFAULT_AMBIENT;
   DEFAULT_AMBIENT = accent || '45, 212, 191';

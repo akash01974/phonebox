@@ -54,6 +54,90 @@ header .gh:hover { border-color: var(--accent); }
 .policy code { font-size: 13px; }
 footer { margin-top: 40px; text-align: center; color: var(--muted); font-size: 13px; }
 @media (max-width: 600px) { header .gh span { display: none; } .lead { font-size: 15px; } }
+
+/* ---------------------------------------------------------------- neo-brutalist skin */
+:root {
+  --neo-cream: #FAF6EC;
+  --neo-ink: #000000;
+  --neo-red: #FF6B6B;
+  --neo-yellow: #FFD93D;
+  --neo-violet: #C4B5FD;
+  --neo-white: #FFFFFF;
+  --neo-shadow: 6px 6px 0 #000000;
+  --neo-shadow-small: 4px 4px 0 #000000;
+  --bg: var(--neo-cream);
+  --panel: var(--neo-white);
+  --line: var(--neo-ink);
+  --text: var(--neo-ink);
+  --muted: #27272a;
+  --accent: #b91c1c;
+  color-scheme: light;
+}
+body {
+  background-color: var(--neo-cream);
+  background-image: radial-gradient(#cfc8b4 1.25px, transparent 1.25px);
+  background-size: 18px 18px;
+  color: var(--neo-ink);
+}
+a { color: var(--neo-ink); font-weight: 700; text-decoration-thickness: 2px; }
+header h1 { font-weight: 800; }
+header .gh {
+  border: 3px solid var(--neo-ink);
+  border-radius: 0;
+  background: var(--neo-yellow);
+  color: var(--neo-ink);
+  font-weight: 800;
+  box-shadow: var(--neo-shadow-small);
+  transition: transform 80ms linear, box-shadow 80ms linear;
+}
+header .gh:hover { border-color: var(--neo-ink); background: var(--neo-red); }
+header .gh:active { transform: translate(3px, 3px); box-shadow: none; }
+.phone {
+  border-radius: 0;
+  background: var(--neo-ink);
+  border: 4px solid var(--neo-ink);
+  box-shadow: 8px 8px 0 var(--neo-ink);
+}
+.screen { border-radius: 0; border: 2px solid var(--neo-ink); }
+.controls button,
+.controls a {
+  border: 3px solid var(--neo-ink);
+  border-radius: 0;
+  background: var(--neo-white);
+  color: var(--neo-ink);
+  font-weight: 700;
+  box-shadow: var(--neo-shadow-small);
+  transition: transform 80ms linear, background-color 80ms linear, box-shadow 80ms linear;
+}
+.controls button:hover,
+.controls a:hover { border-color: var(--neo-ink); background: var(--neo-yellow); }
+.controls .primary {
+  background: var(--neo-red);
+  color: var(--neo-ink);
+  border-color: var(--neo-ink);
+  font-weight: 800;
+}
+.controls .primary:hover { background: #ff5252; }
+.controls button:active,
+.controls a:active { transform: translate(3px, 3px); box-shadow: none; }
+.card,
+.policy {
+  background: var(--neo-white);
+  border: 3px solid var(--neo-ink);
+  border-radius: 0;
+  box-shadow: var(--neo-shadow);
+}
+.card h3,
+.policy h2 { font-weight: 800; color: var(--neo-ink); }
+.cta code,
+.policy code {
+  background: var(--neo-yellow);
+  border: 2px solid var(--neo-ink);
+  border-radius: 0;
+  color: var(--neo-ink);
+  font-weight: 600;
+}
+:focus-visible { outline: 3px solid var(--neo-ink); outline-offset: 2px; }
 </style>
 </head>
 <body>

@@ -929,12 +929,30 @@
     }
     // timed lyrics for the first made-up song, plain ones for the second, none for the third (LRCLIB is not asked)
     if (path === '/api/lyrics') {
+      const c = await config();
+      const isSpicy = q.get('type') === 'spicy-lyrics' || !!panelWidget(c, q.get('widget'), 'spicy-lyrics');
       // the asking widget's own lookup option, like the agent (PanelWidgets.Find): another widget's does not count
-      if (panelWidget(await config(), q.get('widget'), 'lyrics')?.options?.lookup !== true) return json({ status: 'off' });
+      const allowed = isSpicy
+        ? panelWidget(c, q.get('widget'), 'spicy-lyrics')?.options?.lookup !== false
+        : panelWidget(c, q.get('widget'), 'lyrics')?.options?.lookup === true;
+      if (!allowed) return json({ status: 'off' });
       const [title, artist] = TRACKS[player.track];
       const stamp = (s) => `[${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}.00]`;
-      if (player.track === 0) return json({ status: 'ok', title, artist, synced: DEMO_LYRICS.map(([s, l]) => `${stamp(s)} ${l}`).join('\n'), plain: DEMO_LYRICS.map((x) => x[1]).join('\n'), instrumental: false });
-      if (player.track === 1) return json({ status: 'ok', title, artist, synced: null, plain: DEMO_LYRICS.slice(1, 7).map((x) => x[1]).join('\n'), instrumental: false });
+      const wordTag = (ms) => `<${String(Math.floor(ms / 60000)).padStart(2, '0')}:${((ms % 60000) / 1000).toFixed(2).padStart(5, '0')}>`;
+      if (player.track === 0) {
+        let synced = DEMO_LYRICS.map(([s, l]) => `${stamp(s)} ${l}`).join('\n');
+        if (isSpicy) {
+          synced = DEMO_LYRICS.map(([s, l]) => {
+            if (!l) return `${stamp(s)} `;
+            const base = s * 1000;
+            const words = l.split(' ');
+            const step = Math.round(5200 / Math.max(1, words.length));
+            return `${stamp(s)} ${words.map((w, i) => `${wordTag(base + i * step)}${w}`).join(' ')}`;
+          }).join('\n');
+        }
+        return json({ status: 'ok', title, artist, synced, plain: DEMO_LYRICS.map((x) => x[1]).join('\n'), instrumental: false, source: 'LRCLIB' });
+      }
+      if (player.track === 1) return json({ status: 'ok', title, artist, synced: null, plain: DEMO_LYRICS.slice(1, 7).map((x) => x[1]).join('\n'), instrumental: false, source: 'LRCLIB' });
       return json({ status: 'notfound', title, artist });
     }
     if (path === '/api/steam/avatar') {
@@ -1046,6 +1064,11 @@
       if (!w.options?.camera || !(c.cameras?.sources || []).some((s) => s.id === w.options.camera)) return json({ state: 'pick' }, 404);
       const d = new Date(), x = (d.getTime() / 25) % 640;
       const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360"><rect width="640" height="360" fill="#1f2937"/><rect y="250" width="640" height="110" fill="#374151"/><rect x="${x.toFixed(0)}" y="0" width="6" height="360" fill="#22d3ee" opacity=".5"/><text x="16" y="34" fill="#fff" font-family="monospace" font-size="22">CAM 1  ${d.toTimeString().slice(0, 8)}</text></svg>`;
+      return new Response(svg, { status: 200, headers: { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'no-store' } });
+    }
+    if (path === '/api/window-mirror') {
+      const app = String(q.get('app') || 'spotify').replace(/[<>&"']/g, '');
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360"><rect width="640" height="360" fill="#18181b"/><rect x="24" y="24" width="592" height="312" rx="12" fill="#27272a" stroke="#3f3f46" stroke-width="2"/><text x="48" y="68" fill="#a1a1aa" font-family="monospace" font-size="20">Window mirror · ${app}</text><rect x="48" y="96" width="144" height="144" rx="8" fill="#facc15"/><text x="216" y="160" fill="#fff" font-family="sans-serif" font-size="26" font-weight="700">Midnight Circuit</text><text x="216" y="196" fill="#a1a1aa" font-family="sans-serif" font-size="18">Demo desktop window preview</text></svg>`;
       return new Response(svg, { status: 200, headers: { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'no-store' } });
     }
     if (path === '/api/dictate' && method === 'POST') {

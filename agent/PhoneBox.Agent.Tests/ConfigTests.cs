@@ -361,7 +361,7 @@ public class ConfigTests
     {
         var c = Load("""{ "pages": [ { "template": "music" }, { "template": "music" } ] }""");
         Assert.Equal(["music", "music-2"], c.Pages.Select(p => p.Id));
-        Assert.Contains(c.Pages[0].Widgets!, w => w.Type == "media");
+        Assert.Contains(c.Pages[0].Widgets!, w => w.Type == "spicy-lyrics");
         Assert.Null(c.Pages[0].Template);
     }
 

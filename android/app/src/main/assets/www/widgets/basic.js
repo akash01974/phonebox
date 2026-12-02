@@ -121,11 +121,25 @@ W.media = {
       'Internet Radio': '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.2 6.8 18.5 2a1 1 0 0 1 .7 1.9L10.8 7H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h2.2zm1.8 5.2a3 3 0 1 0 0 6 3 3 0 0 0 0-6zm6 1.5v1.8h4v-1.8h-4zm0 3.2v1.8h4v-1.8h-4z" fill="#38bdf8"/></svg>',
     };
     let artId = -1, volTimer = 0, volumeRelease = 0;
+    let lastSongKey = '', mediaSwitchDir = 'next', mediaSwitchAt = 0, mediaSwitchTimer = 0;
+    const triggerMediaSwitch = (dir) => {
+      box.classList.remove('m-switching-next', 'm-switching-prev');
+      void box.offsetWidth;
+      box.classList.add(dir === 'prev' ? 'm-switching-prev' : 'm-switching-next');
+      clearTimeout(mediaSwitchTimer);
+      mediaSwitchTimer = setTimeout(() => {
+        box.classList.remove('m-switching-next', 'm-switching-prev');
+      }, 420);
+    };
     img.addEventListener('load', () => { img.classList.add('on'); setArtColor(averageColor(img)); });
     img.addEventListener('error', () => img.classList.remove('on'));
     box.querySelectorAll('[data-media]').forEach((btn) => btn.addEventListener('click', async () => {
       haptic();
       const action = btn.dataset.media;
+      if (action === 'prev' || action === 'next') {
+        mediaSwitchDir = action;
+        mediaSwitchAt = performance.now();
+      }
       if (action === 'playpause' && media) {
         media.posMs = mediaPosMs(media);
         media.playing = !media.playing; // optimistic update
@@ -136,6 +150,10 @@ W.media = {
       try {
         const res = await api('/media/' + action, 'POST');
         if (res && typeof res === 'object' && 'media' in res) setMediaState(res.media);
+        else if (action === 'prev' || action === 'next') {
+          const fresh = await api('/media').catch(() => null);
+          if (fresh && typeof fresh === 'object' && 'media' in fresh) setMediaState(fresh.media);
+        }
         invalidateDeckState();
         emit('tick');
       } catch (_) {}
@@ -273,6 +291,7 @@ W.media = {
         q('.m-swap').hidden = !swapOn; // while the phone has a song, also when the computer shows nothing
         q('.m-swap').classList.toggle('phone', swapPhone);
         if (!m) {
+          lastSongKey = '';
           endScrub(false);
           box.classList.remove('playing');
           q('.m-app-name').textContent = tp('Media');
@@ -284,6 +303,16 @@ W.media = {
           ariaSec = -1; paintAria(0); bar.setAttribute('aria-disabled', 'true');
           if (artId !== 0) { artId = 0; img.classList.remove('on'); setArtColor(null); }
           return;
+        }
+        const curSongKey = [m.app, m.title, m.artist, m.durMs].join('\n');
+        if (curSongKey !== lastSongKey) {
+          const hadSong = !!lastSongKey;
+          lastSongKey = curSongKey;
+          if (hadSong && m.title) {
+            const dir = performance.now() - mediaSwitchAt < 4000 ? mediaSwitchDir : 'next';
+            mediaSwitchAt = 0;
+            triggerMediaSwitch(dir);
+          }
         }
         box.classList.toggle('playing', m.playing);
         q('.m-app-name').textContent = m.app || tp('Media');
@@ -315,7 +344,7 @@ W.media = {
           else { img.classList.remove('on'); setArtColor(null); }
         }
       },
-      destroy() { endScrub(false); cancelVolumeDrag(); },
+      destroy() { clearTimeout(mediaSwitchTimer); endScrub(false); cancelVolumeDrag(); },
     };
   },
 };

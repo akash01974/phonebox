@@ -653,4 +653,28 @@ public sealed class LyricsServiceTests : IDisposable
         await Ask(lyrics, Track("C", "Artist"));
         Assert.Equal(2, lyrics.CachedSongs);
     }
+
+    [Fact]
+    public async Task SpicyLyricsFallsBackToNetEaseYrcAndRomanizationWhenLrclibHasOnlyPlain()
+    {
+        var handler = new Lrclib(req =>
+        {
+            var host = req.RequestUri!.Host;
+            var path = req.RequestUri.AbsolutePath;
+            if (host == "lrclib.net" && path == "/api/search")
+                return Json("""[{"id":1,"duration":200,"instrumental":false,"plainLyrics":"plain line","syncedLyrics":null}]""");
+            if (host == "music.163.com" && path == "/api/search/get/web")
+                return Json("""{"result":{"songs":[{"id":999,"name":"사랑해","duration":200000,"artists":[{"name":"Singer"}]}]}}""");
+            if (host == "music.163.com" && path == "/api/song/lyric")
+                return Json("""{"lrc":{"lyric":"[00:05.00]사랑해"},"yrc":{"lyric":"[5000,1500](5000,700,0)사(5700,400,0)랑(6100,400,0)해"},"romalrc":{"lyric":"[00:05.00]sa rang hae"},"tlyric":{"lyric":"[00:05.00]I love you"}}""");
+            return Json("{}", HttpStatusCode.NotFound);
+        });
+        using var lyrics = new LyricsService(Config("spicy-lyrics"), NullLogger<LyricsService>.Instance, handler);
+        var res = await lyrics.ForAsync(Track("사랑해", "Singer", "", 200_000), null, "p/w", CancellationToken.None, "spicy-lyrics");
+        Assert.Equal("ok", res.Status);
+        Assert.Equal("NetEase", res.Source);
+        Assert.Contains("(5000,700,0)", res.Yrc);
+        Assert.Equal("[00:05.00]sa rang hae", res.Romanized);
+        Assert.Equal("[00:05.00]I love you", res.Translated);
+    }
 }

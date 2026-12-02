@@ -23,6 +23,51 @@ h1 { font-size: 20px; }
 .secondary { border: 1px solid var(--line); color: var(--text); }
 .warn { color: var(--warn); }
 code { font-size: 13px; }
+
+/* ---------------------------------------------------------------- neo-brutalist skin */
+:root {
+  --neo-cream: #FAF6EC;
+  --neo-ink: #000000;
+  --neo-red: #FF6B6B;
+  --neo-yellow: #FFD93D;
+  --neo-violet: #C4B5FD;
+  --neo-white: #FFFFFF;
+  --neo-shadow: 6px 6px 0 #000000;
+  --neo-shadow-small: 4px 4px 0 #000000;
+  --bg: var(--neo-cream);
+  --panel: var(--neo-white);
+  --line: var(--neo-ink);
+  --text: var(--neo-ink);
+  --muted: #27272a;
+  --accent: #b91c1c;
+  --warn: #b91c1c;
+  color-scheme: light;
+}
+body {
+  background-color: var(--neo-cream);
+  background-image: radial-gradient(#cfc8b4 1.25px, transparent 1.25px);
+  background-size: 18px 18px;
+  color: var(--neo-ink);
+}
+h1, .card h2 { font-weight: 800; }
+.card {
+  background: var(--neo-white);
+  border: 3px solid var(--neo-ink);
+  border-radius: 0;
+  box-shadow: var(--neo-shadow);
+}
+.btn {
+  border: 3px solid var(--neo-ink);
+  border-radius: 0;
+  font-weight: 800;
+  box-shadow: var(--neo-shadow-small);
+  transition: transform 80ms linear, background-color 80ms linear, box-shadow 80ms linear;
+}
+.btn:active { transform: translate(3px, 3px); box-shadow: none; }
+.primary { background: var(--neo-red); color: var(--neo-ink); }
+.secondary { background: var(--neo-yellow); color: var(--neo-ink); border-color: var(--neo-ink); }
+code { background: var(--neo-yellow); border: 1.5px solid var(--neo-ink); padding: 1px 5px; color: var(--neo-ink); font-weight: 600; }
+:focus-visible { outline: 3px solid var(--neo-ink); outline-offset: 2px; }
 </style>
 </head>
 <body>
