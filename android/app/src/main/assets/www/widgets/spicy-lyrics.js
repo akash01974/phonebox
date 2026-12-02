@@ -866,6 +866,7 @@ W['spicy-lyrics'] = {
     const follow = (jump = false) => {
       const m = curMedia();
       if (!rows.length || !m) return;
+      if (!m.playing) updateProgressOnly(m);
       const pos = nowMs() + offsetFor(perPlayer, m.app, offset);
       const entries = rows.map((r) => r.entry);
       const at = lyricAt(entries, pos);

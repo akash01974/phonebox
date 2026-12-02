@@ -160,6 +160,17 @@ test('plain line-synced LRC songs follow line timing without synthetic word paci
   await expect(nowLine.locator('.sp-word')).toHaveCount(0);
 });
 
+test('pausing freezes the active line and word state', async ({ page }) => {
+  await showSpicyPage(page, [{ id: 'sp', type: 'spicy-lyrics', x: 0, y: 0, w: 12, h: 6, options: { nowBar: true, lookup: true, plain: true } }]);
+  const widget = page.locator('.w-spicy-lyrics');
+  await expect(widget).toBeVisible();
+  await widget.locator('button[aria-label="Play or pause"]').click();
+  const lineBefore = await widget.locator('.sp-line.now').textContent().catch(() => '');
+  await page.waitForTimeout(1200);
+  const lineAfter = await widget.locator('.sp-line.now').textContent().catch(() => '');
+  expect(lineAfter).toBe(lineBefore);
+});
+
 test('switching songs animates cover, metadata, and lyrics stage directionally', async ({ page }) => {
   await showSpicyPage(page, [{ id: 'sp', type: 'spicy-lyrics', x: 0, y: 0, w: 12, h: 6, options: { nowBar: true, lookup: true, plain: true } }]);
   const widget = page.locator('.w-spicy-lyrics');
