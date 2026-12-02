@@ -28,16 +28,16 @@ test('a sample within 0.3 s of where the bar is changes nothing', async ({ page 
   expect(second).toBeLessThanOrEqual(11040); // kept the bar's own 11000, not the sample's 11150
 });
 
-test('a middling difference ahead is eased in instead of jumping', async ({ page }) => {
+test('a middling difference ahead snaps to the real sample', async ({ page }) => {
   const [, ahead] = await run(page, [{ media: track(10000) }, { wait: 1000, media: track(11800) }]);
-  expect(ahead).toBeGreaterThan(11150);
-  expect(ahead).toBeLessThan(11400); // about 30 % of the 800 ms gap
+  expect(ahead).toBeGreaterThanOrEqual(11800);
+  expect(ahead).toBeLessThan(11840);
 });
 
-test('a middling difference behind is eased back, not all at once', async ({ page }) => {
+test('a middling difference behind snaps back to the real sample', async ({ page }) => {
   const [, behind] = await run(page, [{ media: track(10000) }, { wait: 1000, media: track(10200) }]);
-  expect(behind).toBeGreaterThan(10600);
-  expect(behind).toBeLessThan(10900); // the bar was at 11000, the sample says 10200: 30 % of the way back
+  expect(behind).toBeGreaterThanOrEqual(10200);
+  expect(behind).toBeLessThan(10240);
 });
 
 test('a real jump, a pause or a new track snaps to the sample', async ({ page }) => {

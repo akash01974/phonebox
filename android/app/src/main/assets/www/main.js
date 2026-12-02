@@ -966,7 +966,6 @@ export function mediaFrom(prev, m) {
   const shown = mediaPosMs(prev, now);
   const off = mediaPosMs(next, now) - shown;
   if (Math.abs(off) < 300) return { ...next, posMs: prev.posMs, at: prev.at };
-  if (Math.abs(off) < 1500) return { ...next, posMs: shown + off * 0.3, at: now };
   return next;
 }
 // The phone's own music (Android's media sessions, read by the app; it never leaves the phone). It is shown only while the

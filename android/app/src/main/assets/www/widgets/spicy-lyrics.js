@@ -630,14 +630,7 @@ W['spicy-lyrics'] = {
       }, 440);
     };
 
-    const curMedia = () => {
-      const shown = media || D.state?.media;
-      if (!shown || shown.phone) return shown;
-      const fresh = D.state?.media;
-      if (!fresh || fresh.title !== shown.title || fresh.app !== shown.app) return shown;
-      const age = Math.min(Math.max(Number(fresh.ageMs) || 0, 0), 5000);
-      return { ...fresh, at: performance.now() - age };
-    };
+    const curMedia = () => media || D.state?.media;
     const nowMs = () => mediaPosMs(curMedia());
     const hasPos = () => Number(curMedia()?.durMs) > 0;
     const lyricKey = (m) => (m?.title
