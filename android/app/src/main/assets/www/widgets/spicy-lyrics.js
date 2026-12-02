@@ -396,8 +396,10 @@ export function buildSpicyModel(result, { plainToo = true, romanize = true } = {
 function synthesizeWords(entry) {
   const words = stripZw(entry.text).split(/\s+/).filter(Boolean);
   if (words.length <= 1) return null;
-  const rawSpan = Math.max(600, entry.endMs - entry.ms);
-  const paceSpan = Math.min(rawSpan, Math.min(LINE_SWEEP_CAP_MS, Math.max(1200, entry.text.length * 135)));
+  const rawSpan = entry.endMs - entry.ms;
+  const paceSpan = Number.isFinite(rawSpan) && rawSpan > 40
+    ? rawSpan
+    : Math.max(1000, Math.min(LINE_SWEEP_CAP_MS, entry.text.length * 135));
   const totalWeight = words.reduce((sum, w) => sum + Math.max(1, w.length), 0);
   let cursor = entry.ms;
   return words.map((word) => {
@@ -604,7 +606,14 @@ W['spicy-lyrics'] = {
       }, 440);
     };
 
-    const curMedia = () => media || D.state?.media;
+    const curMedia = () => {
+      const shown = media || D.state?.media;
+      if (!shown || shown.phone) return shown;
+      const fresh = D.state?.media;
+      if (!fresh || fresh.title !== shown.title || fresh.app !== shown.app) return shown;
+      const age = Math.min(Math.max(Number(fresh.ageMs) || 0, 0), 5000);
+      return { ...fresh, at: performance.now() - age };
+    };
     const nowMs = () => mediaPosMs(curMedia());
     const hasPos = () => Number(curMedia()?.durMs) > 0;
     const lyricKey = (m) => (m?.title
