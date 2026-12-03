@@ -122,6 +122,7 @@ W.media = {
     };
     let artId = -1, volTimer = 0, volumeRelease = 0;
     let lastSongKey = '', mediaSwitchDir = 'next', mediaSwitchAt = 0, mediaSwitchTimer = 0;
+    let playPauseAt = 0, playPauseExpected = null; // optimistic lock: ignore stale state for ~2s after click
     const triggerMediaSwitch = (dir) => {
       box.classList.remove('m-switching-next', 'm-switching-prev');
       void box.offsetWidth;
@@ -145,8 +146,18 @@ W.media = {
         media.playing = !media.playing; // optimistic update
         media.at = performance.now();
         box.classList.toggle('playing', media.playing);
+        playPauseAt = performance.now();
+        playPauseExpected = media.playing;
       }
-      if (media?.phone) { phoneMediaControl(action); return; } // the phone's own song: its buttons drive the phone, and it tells the panel back
+      // optimistic update: toggle play/pause immediately, before API round-trip
+      const curMedia = D.state?.media;
+      if (action === 'playpause' && curMedia) {
+        curMedia.posMs = mediaPosMs(curMedia);
+        curMedia.playing = !curMedia.playing;
+        curMedia.at = performance.now();
+        box.classList.toggle('playing', curMedia.playing);
+      }
+      if (curMedia?.phone) { phoneMediaControl(action); return; }
       try {
         const res = await api('/media/' + action, 'POST');
         if (res && typeof res === 'object' && 'media' in res) setMediaState(res.media);
@@ -314,7 +325,13 @@ W.media = {
             triggerMediaSwitch(dir);
           }
         }
-        box.classList.toggle('playing', m.playing);
+        // optimistic lock: ignore stale state for ~2s after play/pause click
+        if (playPauseAt && performance.now() - playPauseAt < 2000 && playPauseExpected !== null) {
+          if (playPauseExpected) box.classList.add('playing');
+          else box.classList.remove('playing');
+        } else {
+          box.classList.toggle('playing', m.playing);
+        }
         q('.m-app-name').textContent = m.app || tp('Media');
         sourceIcon.innerHTML = sourceIcons[m.app] || '';
         q('.m-title').textContent = m.title || tp('Unknown track');
@@ -345,6 +362,282 @@ W.media = {
         }
       },
       destroy() { clearTimeout(mediaSwitchTimer); endScrub(false); cancelVolumeDrag(); },
+    };
+  },
+};
+
+W.twomedia = {
+  needs: ['state', 'fast', 'media'],
+  create(box, { o }) {
+    box.innerHTML = mediaHtml();
+    box.classList.toggle('media-centered', o.align === 'center');
+    box.classList.toggle('no-bg', o.bg === false);
+    // Apply TwoMusic customization options via CSS custom properties
+    if (o.showArt === false) box.classList.add('hide-art');
+    if (o.showArtist === false) box.classList.add('hide-artist');
+    if (o.showAlbum === false) box.classList.add('hide-album');
+    if (o.showTime === false) box.classList.add('hide-time');
+    if (o.showVol === false) box.classList.add('hide-vol');
+    if (o.showSource === false) box.classList.add('hide-source');
+    if (o.marquee) box.classList.add('marquee');
+    if (o.artPos) box.classList.add('art-' + o.artPos);
+    if (o.textAlign) box.classList.add('text-' + o.textAlign);
+    if (o.controlsAlign) box.classList.add('controls-' + o.controlsAlign);
+    if (o.progressPos) box.classList.add('progress-' + o.progressPos);
+    if (o.offsetX !== undefined) box.style.setProperty('--mb-offset-x', o.offsetX + 'px');
+    if (o.offsetY !== undefined) box.style.setProperty('--mb-offset-y', o.offsetY + 'px');
+    if (o.barHeight) box.style.setProperty('--mb-bar-h', o.barHeight + 'px');
+    if (o.textScale) box.style.setProperty('--mb-text-scale', (o.textScale / 100) + '');
+    if (o.btnSize) box.style.setProperty('--mb-btn-size', o.btnSize + 'px');
+    if (o.gap) box.style.setProperty('--mb-gap', o.gap + 'px');
+    if (o.btnGap) box.style.setProperty('--mb-btn-gap', o.btnGap + 'px');
+    if (o.padding) box.style.setProperty('--mb-padding', o.padding + 'px');
+    if (o.compactAt) box.style.setProperty('--mb-compact-at', o.compactAt + 'px');
+    // One or two rows tall is a bar across the page, not a card: the same markup as one line (see .media-bar in style.css).
+    // A container query cannot do this: the card is its own size container, and an element never queries itself.
+    const compact = () => box.classList.toggle('media-bar', box.clientHeight <= (o.compactAt || 160));
+    compact();
+    const watch = typeof ResizeObserver === 'function' ? new ResizeObserver(compact) : null;
+    watch?.observe(box);
+    const q = (s) => box.querySelector(s);
+    const img = q('.art'), vol = q('.volr');
+    const sourceIcon = q('.m-source-icon');
+    const sourceIcons = {
+      YouTube: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="4" width="22" height="16" rx="5" fill="#ff0033"/><path d="m10 8 6 4-6 4z" fill="#fff"/></svg>',
+      'YouTube Music': '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#ff0033"/><circle cx="12" cy="12" r="6.5" fill="none" stroke="#fff" stroke-width="1.4"/><path d="m10 8.5 5.5 3.5-5.5 3.5z" fill="#fff"/></svg>',
+      'Internet Radio': '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.2 6.8 18.5 2a1 1 0 0 1 .7 1.9L10.8 7H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h2.2zm1.8 5.2a3 3 0 1 0 0 6 3 3 0 0 0 0-6zm6 1.5v1.8h4v-1.8h-4zm0 3.2v1.8h4v-1.8h-4z" fill="#38bdf8"/></svg>',
+    };
+    let artId = -1, volTimer = 0, volumeRelease = 0;
+    let lastSongKey = '', mediaSwitchDir = 'next', mediaSwitchAt = 0, mediaSwitchTimer = 0;
+    let playPauseAt = 0, playPauseExpected = null; // optimistic lock: ignore stale state for ~2s after click
+    const triggerMediaSwitch = (dir) => {
+      box.classList.remove('m-switching-next', 'm-switching-prev');
+      void box.offsetWidth;
+      box.classList.add(dir === 'prev' ? 'm-switching-prev' : 'm-switching-next');
+      clearTimeout(mediaSwitchTimer);
+      mediaSwitchTimer = setTimeout(() => {
+        box.classList.remove('m-switching-next', 'm-switching-prev');
+      }, 420);
+    };
+    img.addEventListener('load', () => { img.classList.add('on'); setArtColor(averageColor(img)); });
+    img.addEventListener('error', () => img.classList.remove('on'));
+    box.querySelectorAll('[data-media]').forEach((btn) => btn.addEventListener('click', async () => {
+      haptic();
+      const action = btn.dataset.media;
+      if (action === 'prev' || action === 'next') {
+        mediaSwitchDir = action;
+        mediaSwitchAt = performance.now();
+      }
+      // Use D.state?.media if available, otherwise fall back to widget's playing class
+      const curMedia = D.state?.media;
+      const isPlaying = box.classList.contains('playing');
+      if (action === 'playpause') {
+        const willPlay = curMedia ? !curMedia.playing : !isPlaying;
+        // optimistic update
+        if (curMedia) {
+          curMedia.posMs = mediaPosMs(curMedia);
+          curMedia.playing = willPlay;
+          curMedia.at = performance.now();
+        }
+        box.classList.toggle('playing', willPlay);
+        playPauseAt = performance.now();
+        playPauseExpected = willPlay;
+      }
+      const curMediaForPhone = D.state?.media;
+      if (curMediaForPhone?.phone) { phoneMediaControl(action); return; }
+      try {
+        const res = await api('/media/' + action, 'POST');
+        if (res && typeof res === 'object' && 'media' in res) setMediaState(res.media);
+        else if (action === 'prev' || action === 'next') {
+          const fresh = await api('/media').catch(() => null);
+          if (fresh && typeof fresh === 'object' && 'media' in fresh) setMediaState(fresh.media);
+        }
+        invalidateDeckState();
+        emit('tick');
+      } catch (_) {}
+    }));
+    q('.m-swap').addEventListener('click', () => { haptic(); setMediaChoice(swapPhone ? 'mac' : 'phone'); });
+    const bar = q('.bar'), tip = q('.scrub-tip');
+    let scrub = null, seekTimer = 0, ariaSec = -1;
+    const canScrub = () => !!(media && media.durMs > 0 && media.canSeek);
+    const trackKey = () => (media ? [media.phone ? 'phone' : 'computer', media.app, media.title, media.durMs].join('\n') : '');
+    const paintAria = (ms) => {
+      bar.setAttribute('aria-valuenow', Math.round(ms / 1000));
+      bar.setAttribute('aria-valuetext', fmtTime(ms));
+    };
+    const nowMs = () => mediaPosMs(media);
+    const msFrom = (clientX) => {
+      const r = bar.getBoundingClientRect();
+      return Math.round(Math.min(1, Math.max(0, (clientX - r.left) / r.width)) * media.durMs);
+    };
+    const paintScrub = (ms) => {
+      const pct = (ms / media.durMs) * 100;
+      q('.fill').style.width = pct + '%';
+      q('.m-pos').textContent = tip.textContent = fmtTime(ms);
+      bar.style.setProperty('--tip', pct + '%');
+      paintAria(ms);
+    };
+    const endScrub = (commit) => {
+      clearTimeout(seekTimer);
+      if (!scrub) return;
+      const { key } = scrub;
+      const ms = Math.round(scrub.ms);
+      scrub = null;
+      bar.classList.remove('scrubbing');
+      if (!commit || !canScrub() || key !== trackKey()) return;
+      haptic();
+      media.posMs = ms; media.at = performance.now(); media.hold = performance.now() + 2500;
+      if (media.phone) phoneMediaControl('seek', ms);
+      else api('/media/seek?ms=' + ms, 'POST').catch(() => {});
+    };
+    const startScrub = (id, ms) => { scrub = { id, ms, key: trackKey() }; bar.classList.add('scrubbing'); paintScrub(ms); };
+    bar.addEventListener('pointerdown', (e) => {
+      if (!canScrub() || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      clearTimeout(seekTimer);
+      startScrub(e.pointerId, msFrom(e.clientX));
+      try { bar.setPointerCapture(e.pointerId); } catch (_) {}
+    });
+    bar.addEventListener('pointermove', (e) => {
+      if (scrub && e.pointerId === scrub.id) { scrub.ms = msFrom(e.clientX); paintScrub(scrub.ms); }
+    });
+    bar.addEventListener('pointerup', (e) => { if (scrub && e.pointerId === scrub.id) endScrub(true); });
+    bar.addEventListener('pointercancel', () => endScrub(false));
+    bar.addEventListener('lostpointercapture', () => endScrub(false));
+    bar.addEventListener('keydown', (e) => {
+      const step = { ArrowRight: 5000, ArrowUp: 5000, ArrowLeft: -5000, ArrowDown: -5000, PageUp: 30000, PageDown: -30000 }[e.key];
+      if (step === undefined && e.key !== 'Home' && e.key !== 'End') return;
+      if (!canScrub()) return;
+      e.preventDefault();
+      const base = scrub ? scrub.ms : nowMs();
+      const ms = e.key === 'Home' ? 0 : e.key === 'End' ? Math.max(0, media.durMs - 1000) : Math.min(media.durMs, Math.max(0, base + step));
+      startScrub(-1, ms);
+      clearTimeout(seekTimer);
+      seekTimer = setTimeout(() => endScrub(true), 350);
+    });
+    const paintVol = (v) => { vol.style.setProperty('--p', v + '%'); q('.vol-val').textContent = v; };
+    const cancelVolumeDrag = () => {
+      clearTimeout(volTimer);
+      clearTimeout(volumeRelease);
+      setVolDragging(vol, false);
+    };
+    vol.addEventListener('input', () => {
+      clearTimeout(volumeRelease);
+      setVolDragging(vol, true);
+      paintVol(vol.value);
+      clearTimeout(volTimer);
+      const toPhone = !!media?.phone, level = vol.value;
+      volTimer = setTimeout(() => {
+        if (!!media?.phone !== toPhone) return;
+        if (toPhone) phoneVolume(Number(level)); else api('/volume?level=' + level, 'POST').catch(() => {});
+      }, 120);
+    });
+    const releaseVolumeDrag = () => {
+      clearTimeout(volumeRelease);
+      volumeRelease = setTimeout(() => setVolDragging(vol, false), 600);
+    };
+    vol.addEventListener('change', releaseVolumeDrag);
+    vol.addEventListener('pointerup', releaseVolumeDrag);
+    vol.addEventListener('touchend', releaseVolumeDrag);
+    const holdVolumeDrag = () => clearTimeout(volumeRelease);
+    vol.addEventListener('pointerdown', holdVolumeDrag);
+    vol.addEventListener('touchstart', holdVolumeDrag, { passive: true });
+    vol.addEventListener('pointercancel', cancelVolumeDrag);
+    q('.mute').addEventListener('click', async () => {
+      haptic();
+      if (media?.phone) { phoneMute(); setTimeout(() => emit('state'), 150); return; }
+      if ((!D.state?.audio || D.state.audio.canControl === false)) return;
+      try { const a = await api('/volume?op=mute', 'POST'); D.state.audio = a; emit('state'); } catch (_) {}
+    });
+
+    return {
+      update(kind) {
+        if (scrub && scrub.key !== trackKey()) endScrub(false);
+        if (kind === 'fast') {
+          if (!media || scrub) return;
+          if (media.durMs > 0) {
+            const pos = mediaPosMs(media);
+            q('.fill').style.width = (pos / media.durMs) * 100 + '%';
+            q('.m-pos').textContent = fmtTime(pos);
+            if (Math.floor(pos / 1000) !== ariaSec) { ariaSec = Math.floor(pos / 1000); paintAria(pos); }
+          } else if (media.app === 'Internet Radio') {
+            const pos = mediaPosMs(media);
+            q('.fill').style.width = media.playing ? '100%' : '0';
+            q('.m-pos').textContent = fmtTime(pos);
+          }
+          return;
+        }
+        const m = media, a = m?.phone ? phoneAudio() : D.state?.audio;
+        vol.disabled = (!a || a.canControl === false);
+        box.classList.toggle('volume-unavailable', (!a || a.canControl === false));
+        q('.mute').disabled = (!a || a.canControl === false);
+        box.classList.toggle('muted-on', !!a?.muted);
+        if (a) {
+          if (!volDragging) { vol.value = a.volume; paintVol(a.volume); }
+        } else q('.vol-val').textContent = 'n/a';
+        box.classList.toggle('idle', !m);
+        box.classList.toggle('phone-song', !!m?.phone);
+        q('.m-swap').hidden = !swapOn;
+        q('.m-swap').classList.toggle('phone', swapPhone);
+        if (!m) {
+          lastSongKey = '';
+          endScrub(false);
+          box.classList.remove('playing');
+          q('.m-app-name').textContent = tp('Media');
+          sourceIcon.replaceChildren();
+          q('.m-title').textContent = t('w.nothingPlaying');
+          q('.m-artist').textContent = t('w.pressToResume');
+          q('.fill').style.width = '0';
+          q('.m-pos').textContent = q('.m-dur').textContent = '0:00';
+          ariaSec = -1; paintAria(0); bar.setAttribute('aria-disabled', 'true');
+          if (artId !== 0) { artId = 0; img.classList.remove('on'); setArtColor(null); }
+          return;
+        }
+        const curSongKey = [m.app, m.title, m.artist, m.durMs].join('\n');
+        if (curSongKey !== lastSongKey) {
+          const hadSong = !!lastSongKey;
+          lastSongKey = curSongKey;
+          if (hadSong && m.title) {
+            const dir = performance.now() - mediaSwitchAt < 4000 ? mediaSwitchDir : 'next';
+            mediaSwitchAt = 0;
+            triggerMediaSwitch(dir);
+          }
+        }
+        // optimistic lock: ignore stale state for ~2s after play/pause click
+        if (playPauseAt && performance.now() - playPauseAt < 2000 && playPauseExpected !== null) {
+          if (playPauseExpected) box.classList.add('playing');
+          else box.classList.remove('playing');
+        } else {
+          box.classList.toggle('playing', m.playing);
+        }
+        q('.m-app-name').textContent = m.app || tp('Media');
+        sourceIcon.innerHTML = sourceIcons[m.app] || '';
+        q('.m-title').textContent = m.title || tp('Unknown track');
+        q('.m-artist').textContent = m.artist || '—';
+        q('.m-album').textContent = m.album || '';
+        if (m.app === 'Internet Radio' && !(m.durMs > 0)) {
+          q('.fill').style.width = m.playing ? '100%' : '0';
+          q('.m-pos').textContent = fmtTime(m.posMs || 0);
+          q('.m-dur').textContent = m.playing ? tp('LIVE') : '0:00';
+        } else {
+          q('.m-dur').textContent = fmtTime(m.durMs);
+        }
+        if (m.durMs > 0) {
+          bar.setAttribute('aria-valuemax', Math.max(1, Math.round(m.durMs / 1000)));
+          bar.setAttribute('aria-disabled', String(!m.canSeek));
+          if (media && !scrub) { ariaSec = Math.floor(nowMs() / 1000); paintAria(nowMs()); }
+        } else {
+          bar.setAttribute('aria-valuemax', '0');
+          bar.setAttribute('aria-disabled', 'true');
+          ariaSec = -1; paintAria(0);
+        }
+        if (m.artId !== artId) {
+          artId = m.artId;
+          const phoneArt = m.artId && m.phone ? phoneMediaArt(m.artId) : '';
+          if (phoneArt || (m.artId && !m.phone)) img.src = phoneArt || `${API}/art?id=${m.artId}`;
+          else { img.classList.remove('on'); setArtColor(null); }
+        }
+      },
+      destroy() { clearTimeout(mediaSwitchTimer); endScrub(false); cancelVolumeDrag(); watch?.disconnect(); },
     };
   },
 };
